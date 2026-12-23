@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 TOKEN = os.getenv("BOT_TOKEN", "").strip()
-SUPPORT_USERNAME = os.getenv("SUPPORT_USERNAME", "@FACRATIZM")
+SUPPORT_USERNAME = os.getenv("SUPPORT_USERNAME", "@falcels")
 BOOK_PATH = Path(__file__).with_name("DARK_CODE.pdf")
 PRICE_STARS = 1000
 CURRENCY = "XTR"
