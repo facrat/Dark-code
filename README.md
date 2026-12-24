@@ -1,38 +1,57 @@
-# DARK CODE — Telegram shop bot
+# DARK CODE 2.0 — Telegram shop bot
 
-A minimal Telegram bot for selling the DARK CODE PDF through Telegram Stars.
+Расширенная версия бота FACRAT для продажи DARK CODE через Telegram Stars.
 
-## Included
-- Russian-language welcome screen and menu
-- Book overview and benefits
-- Telegram Stars invoice for **1000 XTR**
-- PDF delivery after Telegram confirms successful payment
-- Support contact configurable through environment variable
+## Возможности
+- Премиальное меню: о книге, содержание, ознакомительный фрагмент.
+- Оплата цифрового продукта только Telegram Stars (XTR), 1000 ⭐.
+- Автоматическая отправка PDF после подтверждённой оплаты.
+- SQLite: пользователи, реферальные регистрации и оплаченные заказы.
+- Повторная выдача книги через «Моя покупка» или `/mybook`.
+- Персональная реферальная ссылка через меню «Пригласить друга».
+- Админ-команды `/stats` и `/broadcast текст`.
+- FAQ и контакт поддержки.
 
-## Important Telegram payment note
-DARK CODE is a digital product delivered inside Telegram. Telegram requires digital goods sold in bots to use Telegram Stars (currency `XTR`). The bot therefore uses Stars checkout, not a simultaneous RUB/YooKassa checkout inside Telegram.
+## ВАЖНО: структура файлов
+В корне репозитория должны лежать:
+- `bot.py`
+- `DARK_CODE.pdf`
+- `requirements.txt`
 
-## Setup
-1. Create a bot with [@BotFather](https://t.me/BotFather).
-2. If a token was previously exposed in a chat, revoke it in BotFather and use the replacement token only.
-3. Copy `.env.example` to `.env`.
-4. Put the new token in `BOT_TOKEN`. Do not send it in chats or commit `.env` to Git.
-5. Optionally change `SUPPORT_USERNAME`.
-6. Install Python 3.10+ and dependencies:
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
-   pip install -r requirements.txt
-   ```
-7. Start:
-   ```bash
-   python app/bot.py
-   ```
+Не помещайте `bot.py` в подпапку, если используете приведённую ниже команду запуска.
 
-The PDF is bundled at `app/DARK_CODE.pdf`.
+## Переменные окружения Railway
+Добавьте в Railway → Service → Variables:
+- `BOT_TOKEN` — новый токен от @BotFather (не старый раскрытый токен).
+- `SUPPORT_USERNAME` — например `@FACRATIZM`.
+- `ADMIN_IDS` — ваш числовой Telegram user ID.
+- `DATABASE_PATH` — `dark_code.sqlite3`.
 
-## Before public launch
-- Keep the process running on a VPS or another always-on host.
-- Test a purchase using Telegram's payment test facilities where available.
-- Add a privacy/support contact and a clear refund policy.
-- Monitor logs and verify that the PDF is delivered after successful payment.
+Для постоянного хранения SQLite подключите Railway Volume и задайте `DATABASE_PATH` на путь внутри Volume, например `/data/dark_code.sqlite3`.
+
+## Команда запуска
+`python bot.py`
+
+## Настройка
+1. Замените `bot.py` в GitHub этим файлом.
+2. Обновите `requirements.txt`.
+3. Убедитесь, что `DARK_CODE.pdf` находится рядом с `bot.py`.
+4. В Railway добавьте переменные окружения.
+5. Укажите Start Command: `python bot.py`.
+6. Для сохранения базы между перезапусками подключите Volume.
+
+## Команды администратора
+- `/stats` — сводка пользователей и продаж.
+- `/broadcast текст` — отправка сообщения всем зарегистрированным пользователям.
+
+Администратор задаётся через `ADMIN_IDS`. Узнать свой числовой Telegram ID можно через надёжного Telegram ID-бота.
+
+## Платежи
+Книга является цифровым товаром, который выдаётся внутри Telegram. Встроенная оплата использует Telegram Stars (`XTR`). Не добавляйте YooKassa/RUB invoice внутрь этого Telegram-бота для продажи цифрового файла.
+
+## Перед запуском
+- Отзовите ранее опубликованный токен через @BotFather и используйте новый.
+- Никогда не загружайте `.env` или токен в GitHub.
+- Проверьте покупку и повторную выдачу файла.
+- Добавьте понятные условия возврата и контакт поддержки.
+- Рассылка должна использоваться только для сообщений пользователям, которые сами начали диалог с ботом.
