@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent
 TOKEN = os.getenv("BOT_TOKEN", "").strip()
-SUPPORT_USERNAME = os.getenv("SUPPORT_USERNAME", "@FACRATIZM").strip()
+SUPPORT_USERNAME = os.getenv("SUPPORT_USERNAME", "@falcels").strip()
 ADMIN_IDS = {int(x.strip()) for x in os.getenv("ADMIN_IDS", "").split(",") if x.strip().isdigit()}
 PRICE_STARS = 1000
 CURRENCY = "XTR"
