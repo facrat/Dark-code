@@ -21,6 +21,7 @@ SUPPORT_USERNAME = os.getenv("SUPPORT_USERNAME", "@falcels").strip()
 ADMIN_IDS = {int(x.strip()) for x in os.getenv("ADMIN_IDS", "").split(",") if x.strip().isdigit()}
 PRICE_STARS = 1000
 CURRENCY = "XTR"
+PROMO_CODE = "100g"
 BOOK_PATH = BASE_DIR / "DARK_CODE.pdf"
 ASSETS_DIR = BASE_DIR / "assets"
 ASSETS_ARCHIVE = BASE_DIR / "visual_assets.zip"
@@ -54,6 +55,8 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
             charge_id TEXT UNIQUE NOT NULL, currency TEXT NOT NULL,
             amount INTEGER NOT NULL, paid_at TEXT NOT NULL)""")
+        con.execute("""CREATE TABLE IF NOT EXISTS promo_activations (
+            user_id INTEGER PRIMARY KEY, code TEXT NOT NULL, activated_at TEXT NOT NULL)""")
 
 
 def register_user(user, referrer_id=None):
@@ -76,6 +79,21 @@ def register_user(user, referrer_id=None):
 def has_paid(user_id):
     with db() as con:
         return con.execute("SELECT 1 FROM orders WHERE user_id=? LIMIT 1", (user_id,)).fetchone() is not None
+
+
+def has_promo(user_id):
+    with db() as con:
+        return con.execute("SELECT 1 FROM promo_activations WHERE user_id=? LIMIT 1", (user_id,)).fetchone() is not None
+
+
+def has_access(user_id):
+    return has_paid(user_id) or has_promo(user_id)
+
+
+def activate_promo(user_id):
+    with db() as con:
+        con.execute("INSERT OR IGNORE INTO promo_activations VALUES(?,?,?)",
+                    (user_id, PROMO_CODE, datetime.now(timezone.utc).isoformat()))
 
 
 def save_payment(message):
@@ -212,8 +230,8 @@ async def buy(call: CallbackQuery):
 @dp.callback_query(F.data == "mybook")
 async def mybook_callback(call: CallbackQuery):
     await call.answer()
-    if has_paid(call.from_user.id):
-        await send_screen(call.message, "account", "ЛИЧНЫЙ КАБИНЕТ\n\nПокупка DARK CODE найдена. Отправляю твою книгу повторно.", back_menu())
+    if has_access(call.from_user.id):
+        await send_screen(call.message, "account", "ЛИЧНЫЙ КАБИНЕТ\n\nДоступ к DARK CODE открыт. Отправляю твою книгу повторно.", back_menu())
         await call.message.answer_document(FSInputFile(BOOK_PATH), caption="DARK CODE · FACRAT\nMIND. POWER. INFLUENCE.")
     else:
         await send_screen(call.message, "account", "ЛИЧНЫЙ КАБИНЕТ\n\nПока покупок нет. После оплаты здесь можно будет повторно получить PDF.", purchase_menu())
@@ -222,7 +240,7 @@ async def mybook_callback(call: CallbackQuery):
 @dp.callback_query(F.data == "promo")
 async def promo(call: CallbackQuery):
     await call.answer()
-    await send_screen(call.message, "promo", "ПРОМОКОДЫ\n\nСейчас активных промокодов нет. Следи за обновлениями FACRAT.", back_menu())
+    await send_screen(call.message, "promo", "ПРОМОКОД\n\nОтправь промокод сообщением в этот чат, чтобы получить доступ к DARK CODE.", back_menu())
 
 
 @dp.callback_query(F.data == "my_stats")
@@ -231,10 +249,16 @@ async def my_stats(call: CallbackQuery):
     with db() as con:
         invited = con.execute("SELECT COUNT(*) n FROM users WHERE referred_by=?", (call.from_user.id,)).fetchone()["n"]
         bought = has_paid(call.from_user.id)
+    if bought:
+        status = "DARK CODE приобретён"
+    elif has_promo(call.from_user.id):
+        status = "доступ открыт по промокоду"
+    else:
+        status = "покупок пока нет"
     await send_screen(call.message, "stats",
         "ТВОЯ СТАТИСТИКА\n\n"
         f"Приглашено пользователей: {invited}\n"
-        f"Статус покупки: {'DARK CODE приобретён' if bought else 'покупок пока нет'}\n\n"
+        f"Статус покупки: {status}\n\n"
         "Подробная статистика продаж доступна администратору через /stats.", back_menu())
 
 
@@ -290,10 +314,18 @@ async def help_cmd(message: Message):
 @dp.message(Command("mybook"))
 async def mybook_cmd(message: Message):
     register_user(message.from_user)
-    if has_paid(message.from_user.id):
+    if has_access(message.from_user.id):
         await message.answer_document(FSInputFile(BOOK_PATH), caption="DARK CODE · FACRAT\nMIND. POWER. INFLUENCE.")
     else:
         await send_screen(message, "purchase", "Покупка пока не найдена. Получить книгу можно после оплаты.", purchase_menu())
+
+
+@dp.message(F.text.strip().lower() == PROMO_CODE)
+async def redeem_promo(message: Message):
+    register_user(message.from_user)
+    activate_promo(message.from_user.id)
+    await message.answer("Промокод принят. Доступ к DARK CODE открыт.\nПовторная выдача доступна через /mybook.")
+    await message.answer_document(FSInputFile(BOOK_PATH), caption="DARK CODE · FACRAT\nMIND. POWER. INFLUENCE.")
 
 
 @dp.pre_checkout_query()
@@ -329,7 +361,8 @@ async def stats(message: Message):
         orders = con.execute("SELECT COUNT(*) n FROM orders").fetchone()["n"]
         revenue = con.execute("SELECT COALESCE(SUM(amount),0) n FROM orders WHERE currency='XTR'").fetchone()["n"]
         buyers = con.execute("SELECT COUNT(DISTINCT user_id) n FROM orders").fetchone()["n"]
-    await message.answer(f"DARK CODE · ADMIN STATS\n\nПользователей: {users}\nПокупателей: {buyers}\nЗаказов: {orders}\nПолучено: {revenue} ⭐")
+        promos = con.execute("SELECT COUNT(*) n FROM promo_activations").fetchone()["n"]
+    await message.answer(f"DARK CODE · ADMIN STATS\n\nПользователей: {users}\nПокупателей: {buyers}\nЗаказов: {orders}\nПолучено: {revenue} ⭐\nАктиваций промокода: {promos}")
 
 
 @dp.message(Command("broadcast"))
